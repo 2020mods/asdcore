@@ -665,40 +665,44 @@ This is **not complete repository-wide modularity**. GameplayController and Serv
 
 Offline checks cover all 35 Luau files, the existing core suites, standalone camera math/settings, module import side-effect isolation, source-layout coverage and the distribution. Studio must still verify Enable toggling, menus, cutscenes, CurrentCamera replacement, five respawns and script destruction after the coordinated installation. The screenshots establish container names, not the contents or correctness of every model.
 
-## Runtime Output dumper (godlike-style)
+## Automatic runtime diagnostics (godlike-style)
 
-This replaces the rejected Command Bar JSON exporter. There is no export folder, StringValue storage, source-code extraction or .rbxmx workflow.
-
-Adapted from [godlike PlaceDump](https://github.com/2020mods/godlike/blob/main/src/shared/diagnostics/PlaceDump.luau): the same collect/emit/run API, separately protected diagnostic sections and chunked text in Output. The implementation retains the reference's environment, tree, player, camera, GUI, script inventory, attributes and recent-log sections. ASDC replaces GoldSrc/13.2-units movement diagnostics with actual R6 Humanoid/root and ASDC attributes. It does not invent an action history that ASDC does not record.
+The dumper follows [godlike PlaceDump](https://github.com/2020mods/godlike/blob/main/src/shared/diagnostics/PlaceDump.luau): fault-isolated diagnostic sections, a collect/emit/run API and readable Output reports. ASDC-specific state replaces GoldSrc assumptions. It does not save JSON folders, export script Source or send reports over the network.
 
 | Source | Kind | Studio destination |
 | --- | --- | --- |
 | `src/diagnostics/client/PlaceDump.luau` | ModuleScript | `ReplicatedStorage.Modules.Client.PlaceDump` |
 | `src/diagnostics/player/PlaceDumpHotkey.client.luau` | LocalScript | `StarterPlayer.StarterPlayerScripts.PlaceDumpHotkey` |
 
-### Usage
+The old PlaceDumpHotkey filename/instance is retained to avoid creating a duplicate Rojo launcher; **there is no longer an F8 binding**. In Studio it schedules a report 10 seconds after startup or CharacterAdded, with a minimum 30 seconds between reports and a maximum of four per launcher lifetime. New character schedules invalidate stale pending ones. In-progress reports finish cooperatively; destroying the launcher cancels pending work but does not interrupt an already-running module report. No error-log subscription is installed, so dumping cannot recursively trigger itself through its own warnings. Published clients do not auto-dump.
 
-1. Install the two files at the destinations above, without moving existing place objects.
-2. Start a Studio Play test, reproduce the issue, focus the game viewport and press **F8**.
-3. Open Output and copy the report beginning with `[ASDC dump]`. Share the text after reviewing logs and attributes for private information.
-4. For a separate server-side view, select the server context in Studio Command Bar and execute:
+### Collection and self-checks
+
+Reports contain header/context, self-checks, asset references, environment, Workspace/ReplicatedStorage/StarterPlayer/server-container/GUI/Tool trees, players, camera, screen UI, R6 movement, input, script inventory, attributes, recent logs and a final summary. Client reports only see replicated/streamed objects; they are not a server backup. ASDC does not record action history, so the ACTIONS section says so explicitly rather than inventing events.
+
+Read-only self-checks verify the core camera/gameplay ModuleScript paths, Config, InteractEvent and ViewModel classes, R6 rig, active jump strength, helmet camera ownership and duplicate enabled HelmetCamTracker instances. Each check reports PASS, FAIL, PENDING, INFO or UNAVAILABLE. A PASS is a structural observation, not a guarantee of visual behavior, network correctness or asset permission. The summary separately counts failed collection sections; inspect self-check lines independently.
+
+The asset section lists non-empty AnimationId, SoundId, Image, TextureID and MeshId fields and flags `rbxassetid://0`. Other references are marked UNCHECKED: the dumper does not download assets or determine ownership, availability or requested asset-type compatibility. For Output errors such as missing IDs or mismatched asset types, correlate the reported instance/property paths and replace the actual bad reference; do not guess substitute IDs. Empty/default properties are not treated as broken assets.
+
+CoreScripts timeouts (Rodux, Captures, SettingsHub, TopBar) are recorded in logs when available but do not prove ASDC caused the stall. If the client cannot initialize at all, the automatic launcher cannot produce a reliable report; compare against a clean Studio session and isolate plugins/project scripts separately.
+
+### Performance, completeness and privacy
+
+Collection yields between sections and every 100 tree/asset nodes. Individual tree-node failures are preserved without discarding the rest of the tree. Limits are deliberate: 2,000 nodes per tree, 10,000 nodes/500 fields/depth 40 for asset inspection, 120 log entries and 14 attributes per tree clause. Script and attribute indexes retain their own limits. Tree sorting/GetDescendants and engine property calls can still be costly on extreme places; this is not a guaranteed execution-time budget or an exhaustive dump.
+
+Emission yields between sections/chunks, prints at most four lines per data chunk, and truncates individual data lines after 2,000 bytes with an explicit marker. This reduces Output pressure, but Studio's total history retention is outside the tool's control. Check truncation notices and section failures before relying on coverage.
+
+Review private attributes, player information, asset IDs and log messages before sharing Output. No gameplay properties are repaired or modified. No Source access, RemoteEvent, DataStore access, arbitrary asset load or export instances are used.
+
+### Manual server comparison
+
+Automatic collection is client-side. For a separate server view, use the server context of Studio Command Bar:
 
 ```lua
 require(game.ReplicatedStorage.Modules.Client.PlaceDump).run(nil, "[ASDC server dump]")
 ```
 
-The automatic hotkey is Studio-only, ignores processed/TextBox input and has a three-second cooldown. The ModuleScript can be invoked manually; it does not install input handlers at require time. No report is sent over a RemoteEvent or to the internet. A client only sees replicated/streamed objects; empty server containers are not evidence that scripts/assets do not exist. Collect a server report when needed. Some client-only sections can be unavailable in a server report, and failures are explicitly printed.
-
-### API and bounds
-
-- `collect(context)` returns ordered `{title, lines}` sections. Each section has a pcall boundary.
-- `emit(sections, prefix)` prints section headers and groups of up to 130 lines, following the reference behavior. A single unusually long log/attribute line may still be truncated by Studio; this is not a strict byte-bounded export.
-- `run(context, prefix)` guards collection and emission and reports failures without throwing into a key handler.
-- Optional context fields: Character and Extra. No private movement-controller reference is required.
-- Trees stop after 500 nodes per section, recent logs after 120 entries, attribute clauses after 14 attributes. The script/attribute inventories have their own reference limits and are not a full backup. The tool reads runtime state and prints it; it does not modify gameplay instances.
-
-Offline checks cover syntax and fault-isolated collection/chunked emission. Actual F8 behavior, Output retention, restricted fields, GUI data and server/client visibility must still be checked in Studio.
-
+Client-only sections may be unavailable there. Offline tests cover fault isolation, final summary, cooperative yielding and bounded emission. Actual Studio timing, startup failures, permissions and complete runtime behavior remain unverified.
 ## Rojo connection
 
 `default.project.json` maps all 32 deployable scripts to the existing Studio hierarchy, not to subsystem folders. Five AI placeholders are excluded. `aftman.toml` pins Rojo 7.7.1; use a compatible Rojo Studio plugin. No runtime package dependency is added.
@@ -709,7 +713,7 @@ Offline checks cover syntax and fault-isolated collection/chunked emission. Actu
 2. From the repository root, run `aftman install`, then `rojo serve default.project.json` (port 34872).
 3. Open the existing place in Studio, stop Play, and connect the Rojo plugin to `localhost:34872` on the machine running Rojo. This is a local Studio workflow, not an Arena browser preview.
 4. **Review the proposed changes before accepting.** Existing Modules.Client/Shared and script containers remain at their current paths. The named PistolA1 and Fists Tools must already contain their real assets. If your existing weapon controller has a different name, reconcile it before syncing: Rojo could otherwise add the mapped script alongside the old one.
-5. Accept only the expected script changes, disconnect/reconnect if necessary, and restart Play. Verify R6/no jumping, camera/scene transitions, weapons, UI, audio and F8 diagnostics.
+5. Accept only the expected script changes, disconnect/reconnect if necessary, and restart Play. Verify R6/no jumping, camera/scene transitions, weapons, UI, audio and automatic diagnostics.
 
 All mapped nodes use `$ignoreUnknownInstances: true` to preserve children not represented by this project: models, remotes, animations, UI, Tool parts, and existing unrelated scripts. This does **not** protect mapped script Source from replacement or fix conflicting instance classes/names. Inspect the plugin diff; do not blindly accept changes in a production place. Do not run duplicate old/new controllers.
 

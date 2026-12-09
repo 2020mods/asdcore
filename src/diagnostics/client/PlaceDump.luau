@@ -11,10 +11,10 @@ local StarterPlayer = game:GetService("StarterPlayer")
 local PlaceDump = {}
 
 -- How much of the tree to walk before summarising.
-local MAX_TREE_NODES = 500
+local MAX_TREE_NODES = 2000
 local MAX_LOG_LINES = 120
 local MAX_ATTR_ITEMS = 14
-local CHUNK_LINES = 130
+local CHUNK_LINES = 4
 
 local function round(value: number?, places: number?): string
 	if value == nil then
@@ -147,8 +147,10 @@ local function walkTree(
 		return
 	end
 	state.nodes += 1
+ if state.nodes % 100 == 0 then task.wait() end
 	stats[root.ClassName] = (stats[root.ClassName] or 0) + 1
-	out[#out + 1] = nodeLine(root, depth)
+	local ok, line = pcall(nodeLine, root, depth)
+ out[#out + 1] = if ok then line else "[node unavailable] " .. tostring(line)
 
 	local children = root:GetChildren()
 	if #children == 0 then
@@ -422,10 +424,13 @@ local function scriptsSection(): { string }
 		local lines = {}
 	local root = game
 	local counted = 0
+ local visited = 0
 	local function visit(instance: Instance, depth: number)
-		if depth > 12 or counted > 200 then
+		if depth > 12 or counted >= 200 or visited >= 10000 then
 			return
 		end
+		visited += 1
+  if visited % 100 == 0 then task.wait() end
 		if
 			instance:IsA("Script")
 			or instance:IsA("LocalScript")
@@ -459,6 +464,7 @@ local function scriptsSection(): { string }
 	visit(game:GetService("ServerStorage"), 0)
 	visit(StarterPlayer, 0)
 	visit(game:GetService("StarterGui"), 0)
+ table.insert(lines, "  [coverage] script index: up to 200 scripts / 10000 nodes / depth 12; may be partial")
 	table.sort(lines)
 	if #lines == 0 then
 		lines[1] = "  (no scripts visible from here)"
@@ -539,10 +545,13 @@ end
 local function attributeIndexSection(): { string }
 	local lines = {}
 	local found = 0
+ local visited = 0
 	local function visit(instance: Instance, depth: number)
-		if depth > 12 or found > 120 then
+		if depth > 12 or found >= 120 or visited >= 10000 then
 			return
 		end
+		visited += 1
+  if visited % 100 == 0 then task.wait() end
 		local attrs = instance:GetAttributes()
 		local names = {}
 		for name in attrs do
@@ -564,11 +573,97 @@ local function attributeIndexSection(): { string }
 	end
 	visit(workspace, 0)
 	visit(game:GetService("ReplicatedStorage"), 0)
+ table.insert(lines, "  [coverage] attribute index: up to 120 attributed objects / 10000 nodes / depth 12; may be partial")
 	table.sort(lines)
 	if #lines == 0 then
 		lines[1] = "  (no attributes anywhere)"
 	end
 	return lines
+end
+
+-- Read-only diagnostics: never repair gameplay state or load arbitrary modules/assets.
+local function selfCheckSection(context: any): { string }
+ local lines = {}
+ local function check(label: string, test: () -> (string, string))
+  local ok, status, detail = pcall(test)
+  table.insert(lines, string.format("  [%s] %s: %s", if ok then status else "UNAVAILABLE", label, tostring(if ok then detail else status)))
+ end
+ local function path(root: Instance, names: {string}): Instance?
+  local current: Instance? = root
+  for _, name in ipairs(names) do current = if current then current:FindFirstChild(name) else nil end
+  return current
+ end
+ for _, name in { "CameraManager", "HelmetCameraController", "HelmetCameraConfig", "HelmetCameraMath", "PlaceDump", "MovementSystem", "GameplayController", "HUDManager", "SceneManager" } do
+  check("Modules.Client." .. name, function()
+   local object = path(game, {"ReplicatedStorage", "Modules", "Client", name})
+   return if object and object:IsA("ModuleScript") then "PASS" else "FAIL", "ModuleScript required; present=" .. tostring(object ~= nil)
+  end)
+ end
+ for _, names in { {"ReplicatedStorage", "Modules", "Shared", "Config"}, {"ReplicatedStorage", "Events", "InteractEvent"}, {"ReplicatedStorage", "ViewModel"} } do
+  check(table.concat(names, "."), function()
+   local object = path(game, names)
+   local expected = if names[#names] == "Config" then "ModuleScript" elseif names[#names] == "InteractEvent" then "RemoteEvent" else "Model"
+   return if object and object:IsA(expected) then "PASS" else "FAIL", "expected " .. expected
+  end)
+ end
+ local player = Players.LocalPlayer
+ local character = (context and context.Character) or (player and player.Character)
+ check("R6 character", function()
+  if not character then return "PENDING", "no character supplied" end
+  local humanoid = character:FindFirstChildOfClass("Humanoid")
+  return if humanoid and humanoid.RigType == Enum.HumanoidRigType.R6 then "PASS" else "FAIL", "R6 required"
+ end)
+ check("jump disabled", function()
+  local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+  if not humanoid then return "PENDING", "no Humanoid" end
+  local disabled = if humanoid.UseJumpPower then humanoid.JumpPower == 0 else humanoid.JumpHeight == 0
+  return if disabled then "PASS" else "FAIL", "active jump strength must be zero"
+ end)
+ check("camera ownership", function()
+  if not character or not player then return "PENDING", "client character unavailable" end
+  if player:GetAttribute("InCutscene") or player:GetAttribute("SceneCameraTaken") then return "INFO", "scene owns camera" end
+  local camera = workspace.CurrentCamera
+  local active = character:GetAttribute("HelmetCamActive") == true
+  return if not active then "PENDING" elseif camera and camera.CameraType == Enum.CameraType.Scriptable then "PASS" else "FAIL", "helmet active=" .. tostring(active)
+ end)
+ check("duplicate helmet trackers", function()
+  if not character then return "PENDING", "no character" end
+  local count = 0
+  for _, object in character:GetDescendants() do
+   if object:IsA("LocalScript") and object.Name == "HelmetCamTracker" and object.Enabled then count += 1 end
+  end
+  return if count > 1 then "FAIL" elseif count == 1 then "PASS" else "PENDING", tostring(count) .. " enabled trackers"
+ end)
+ table.insert(lines, "  [INFO] PASS means an observed structural invariant, not verified visual behavior or asset permissions")
+ table.insert(lines, "  [INFO] Client reports exclude server-only/unreplicated content; CoreScript errors do not establish ASDC as the cause")
+ return lines
+end
+
+local function assetSection(): {string}
+ local lines = { "  Format checks only: no asset download or permission/type validation is performed" }
+ local count = 0
+ local visited = 0
+ local function visit(object: Instance, depth: number)
+  if visited >= 10000 or depth > 40 then return end
+  visited += 1
+  if visited % 100 == 0 then task.wait() end
+  for _, property in {"AnimationId", "SoundId", "Image", "TextureID", "MeshId"} do
+   local ok, value = pcall(function() return (object :: any)[property] end)
+   if ok and typeof(value) == "string" and value ~= "" then
+    if count >= 500 then return end
+    count += 1
+    local status = if value == "rbxassetid://0" then "FAIL_ZERO_ID" else "UNCHECKED"
+    table.insert(lines, string.format("  [%s] %s.%s = %s", status, object:GetFullName(), property, string.sub(value, 1, 300)))
+   end
+  end
+  for _, child in object:GetChildren() do
+   if visited >= 10000 or count >= 500 then break end
+   visit(child, depth + 1)
+  end
+ end
+ visit(game, 0)
+ table.insert(lines, string.format("  scanned %d nodes; %d asset fields; limits: 10000 nodes / 500 fields / depth 40; coverage may be partial", visited, count))
+ return lines
 end
 
 function PlaceDump.collectEnvironmentForTest(): { string }
@@ -577,11 +672,15 @@ end
 
 function PlaceDump.collect(context: any): { { title: string, lines: { string } } }
 	local sections = {}
+ local started = os.clock()
+ local failures = 0
 	local function section(title: string, produce: () -> { string })
-		local ok, result = pcall(produce)
+		task.wait()
+  local ok, result = pcall(produce)
 		if ok and type(result) == "table" then
 			sections[#sections + 1] = { title = title, lines = result }
 		else
+   failures += 1
 			sections[#sections + 1] = {
 				title = title,
 				lines = { "  [section failed] " .. tostring(result) },
@@ -592,6 +691,8 @@ function PlaceDump.collect(context: any): { { title: string, lines: { string } }
 	section("HEADER", function()
 		return headerSection(context)
 	end)
+	section("SELF_CHECK", function() return selfCheckSection(context) end)
+ section("ASSETS", assetSection)
 	section("ENVIRONMENT", environmentSection)
 	section("WORKSPACE", function()
 		return treeSection("Workspace", workspace)
@@ -622,6 +723,11 @@ function PlaceDump.collect(context: any): { { title: string, lines: { string } }
 	section("SCRIPTS", scriptsSection)
 	section("ATTRIBUTES", attributeIndexSection)
 	section("LOG", logSection)
+ table.insert(sections, {title = "SUMMARY", lines = {
+  string.format("  %d sections; %d failed sections; %.3f seconds elapsed", #sections, failures, os.clock() - started),
+  "  Structural self-check FAIL/PENDING/UNAVAILABLE entries must be reviewed independently of section failures",
+  "  Bounded snapshot; no source export, automatic repairs, asset validation or guarantee of completeness",
+ }})
 	return sections
 end
 
@@ -630,11 +736,13 @@ function PlaceDump.emit(sections: { { title: string, lines: { string } } }, pref
 	for _, entry in sections do
 		local header = string.format("%s === %s (%d lines) ===", tag, entry.title, #entry.lines)
 		print(header)
+  task.wait()
 		local buffer = {}
 		for _, line in entry.lines do
-			buffer[#buffer + 1] = line
+			buffer[#buffer + 1] = string.sub(line, 1, 2000) .. (if #line > 2000 then " [line truncated]" else "")
 			if #buffer >= CHUNK_LINES then
 				print(table.concat(buffer, "\n"))
+    task.wait()
 				buffer = {}
 			end
 		end
