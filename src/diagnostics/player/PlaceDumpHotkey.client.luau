@@ -1,5 +1,5 @@
 --!strict
--- Legacy instance name retained for Rojo compatibility. Automatic Studio diagnostics; no hotkey.
+-- Legacy instance name retained for Rojo compatibility. Automatic Studio summary; full PlaceDump is manual, no hotkey.
 local RunService = game:GetService("RunService")
 if not RunService:IsStudio() then return end
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,14 +28,20 @@ local function schedule(character: Model?)
   local ok, message = pcall(function()
    local modules = ReplicatedStorage:WaitForChild("Modules", 15)
    local client = modules and modules:WaitForChild("Client", 15)
-   local dumpModule = client and client:WaitForChild("PlaceDump", 15)
+   local dumpModule = client and client:WaitForChild("DiagnosticsSummary", 15)
    if not dumpModule or not dumpModule:IsA("ModuleScript") then
-    warn("[ASDC dump] automatic diagnostics unavailable: Modules.Client.PlaceDump missing")
+    warn("[ASDC dump] automatic diagnostics unavailable: Modules.Client.DiagnosticsSummary missing")
     return
    end
    if stopped then return end
    local dump = require(dumpModule)
-   dump.run({ Character = character or player.Character, Extra = {
+   local runtimeReport = nil
+   local runtimeModule = client and client:FindFirstChild("ClientRuntime")
+   if runtimeModule and runtimeModule:IsA("ModuleScript") then
+    local loaded, runtime = pcall(require, runtimeModule)
+    if loaded and type(runtime.snapshot) == "function" then runtimeReport = runtime.snapshot() end
+   end
+   dump.run({ Runtime = runtimeReport, Character = character or player.Character, Extra = {
     trigger = "automatic startup/character", report = reports, maxReports = MAX_REPORTS,
    } })
   end)
@@ -45,6 +51,9 @@ local function schedule(character: Model?)
 end
 schedule(player.Character)
 table.insert(connections, player.CharacterAdded:Connect(schedule))
+table.insert(connections, player:GetAttributeChangedSignal("ASDCPhase"):Connect(function()
+ schedule(player.Character)
+end))
 script.Destroying:Once(function()
  stopped = true
  generation += 1

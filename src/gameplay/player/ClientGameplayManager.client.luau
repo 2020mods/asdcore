@@ -11,16 +11,22 @@ local player = Players.LocalPlayer :: Player
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local ClientModules = Modules:WaitForChild("Client")
 
-local MainMenu = require(ClientModules:WaitForChild("MainMenu"))
-local Setup = require(ClientModules:WaitForChild("Setup"))
-local CameraManager = require(ClientModules:WaitForChild("CameraManager"))
-local HUDManager = require(ClientModules:WaitForChild("HUDManager"))
-local InventoryManager = require(ClientModules:WaitForChild("InventoryManager"))
-local GameplayController = require(ClientModules:WaitForChild("GameplayController"))
-local MovementSystem = require(ClientModules:WaitForChild("MovementSystem"))
-local ActionNotifier = require(ClientModules:WaitForChild("ActionNotifier"))
-local GestureComms = require(ClientModules:WaitForChild("GestureComms"))
-local SceneManager = require(ClientModules:WaitForChild("SceneManager"))
+local SharedModules = Modules:WaitForChild("Shared")
+local Bootstrap = require(SharedModules:WaitForChild("Bootstrap", 10))
+local Manager = Bootstrap.requireModule(SharedModules, "ModuleManager", {"new"})
+local Runtime = Bootstrap.requireModule(ClientModules, "ClientRuntime", {"resolve", "snapshot"})
+local Manifest = Bootstrap.requireModule(ClientModules, "ClientManifest")
+local dependencies = Runtime.resolve(ClientModules, Bootstrap, Manager, Manifest)
+local MainMenu = dependencies.MainMenu
+local Setup = dependencies.Setup
+local CameraManager = dependencies.CameraManager
+local HUDManager = dependencies.HUDManager
+local InventoryManager = dependencies.InventoryManager
+local GameplayController = dependencies.GameplayController
+local MovementSystem = dependencies.MovementSystem
+local ActionNotifier = dependencies.ActionNotifier
+local GestureComms = dependencies.GestureComms
+local SceneManager = dependencies.SceneManager
 
 local LOBBY_PLACE_ID = 0
 
@@ -84,6 +90,7 @@ local function bindToCharacter(character: Model)
 	end
 	activeCameraController = camCtrl
 	activeMovementController = moveCtrl
+	player:SetAttribute("ASDCPhase", "Playing")
 
 	task.spawn(function()
 		if generation ~= bindingGeneration or player.Character ~= character or not sessionActive then return end
@@ -132,6 +139,7 @@ ContextActionService:BindActionAtPriority(
 local startSession: () -> ()
 
 local function exitLevelToMainMenu()
+	player:SetAttribute("ASDCPhase", "Menu")
 	sessionActive = false
 	Setup.CloseSettings(player)
 	detachCharacterControllers()
@@ -161,12 +169,15 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: 
 end)
 
 startSession = function()
+	player:SetAttribute("ASDCPhase", "Menu")
 	if LOBBY_PLACE_ID > 0 and game.PlaceId == LOBBY_PLACE_ID then
+		player:SetAttribute("ASDCPhase", "Menu")
 		MainMenu.Run(player)
 		return
 	end
 
 	while true do
+		player:SetAttribute("ASDCPhase", "Menu")
 		MainMenu.Run(player)
 
 		if player:GetAttribute("SetupCompleted") == true then
@@ -179,6 +190,7 @@ startSession = function()
 			task.wait(0.05)
 		end
 
+		player:SetAttribute("ASDCPhase", "Setup")
 		local setupChoice = Setup.Run(player)
 		if setupChoice ~= "BackToMenu" then
 			break
@@ -187,6 +199,7 @@ startSession = function()
 		end
 	end
 
+	player:SetAttribute("ASDCPhase", "Loading")
 	sessionActive = true
 	UserInputService.MouseIconEnabled = false
 

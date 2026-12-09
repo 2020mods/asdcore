@@ -74,6 +74,36 @@
       "placeholder": false
     },
     {
+      "source": "src/core/client/ClientManifest.luau",
+      "destination": "ReplicatedStorage.Modules.Client.ClientManifest",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/core/client/ClientRuntime.luau",
+      "destination": "ReplicatedStorage.Modules.Client.ClientRuntime",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/core/shared/Bootstrap.luau",
+      "destination": "ReplicatedStorage.Modules.Shared.Bootstrap",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/core/shared/ModuleManager.luau",
+      "destination": "ReplicatedStorage.Modules.Shared.ModuleManager",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/diagnostics/client/DiagnosticsSummary.luau",
+      "destination": "ReplicatedStorage.Modules.Client.DiagnosticsSummary",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
       "source": "src/diagnostics/client/PlaceDump.luau",
       "destination": "ReplicatedStorage.Modules.Client.PlaceDump",
       "kind": "ModuleScript",

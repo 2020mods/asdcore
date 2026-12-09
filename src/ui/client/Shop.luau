@@ -50,10 +50,10 @@ local ITEMS_PER_PAGE = 3
 -- ============================================================================
 -- ============================================================================
 local CATEGORIES: { { Key: ShopCategory, Label: string, Icon: string } } = {
-	{ Key = "Guns",        Label = "guns",        Icon = "rbxassetid://0" },
-	{ Key = "Attachments", Label = "attachments", Icon = "rbxassetid://0" },
-	{ Key = "Items",       Label = "items",       Icon = "rbxassetid://0" },
-	{ Key = "Cameras",     Label = "cameras",     Icon = "rbxassetid://0" },
+	{ Key = "Guns",        Label = "guns",        Icon = "" },
+	{ Key = "Attachments", Label = "attachments", Icon = "" },
+	{ Key = "Items",       Label = "items",       Icon = "" },
+	{ Key = "Cameras",     Label = "cameras",     Icon = "" },
 }
 
 local SHOP_ITEMS: { ShopItemConfig } = {
@@ -65,7 +65,7 @@ local SHOP_ITEMS: { ShopItemConfig } = {
 		Title = "1",
 		Description = "1",
 		Price = 0,
-		IconSprite = "rbxassetid://0",
+		IconSprite = "",
 		CharacterLayerFrames = {},
 	},
 	{
@@ -75,7 +75,7 @@ local SHOP_ITEMS: { ShopItemConfig } = {
 		Title = "1",
 		Description = "1",
 		Price = 250,
-		IconSprite = "rbxassetid://0",
+		IconSprite = "",
 		CharacterLayerFrames = {},
 	},
 	{
@@ -85,7 +85,7 @@ local SHOP_ITEMS: { ShopItemConfig } = {
 		Title = "1",
 		Description = "1",
 		Price = 400,
-		IconSprite = "rbxassetid://0",
+		IconSprite = "",
 		CharacterLayerFrames = {},
 	},
 	{
@@ -95,7 +95,7 @@ local SHOP_ITEMS: { ShopItemConfig } = {
 		Title = "1",
 		Description = "1",
 		Price = 550,
-		IconSprite = "rbxassetid://0",
+		IconSprite = "",
 		CharacterLayerFrames = {},
 	},
 
@@ -107,7 +107,7 @@ local SHOP_ITEMS: { ShopItemConfig } = {
 		Title = "1",
 		Description = "1",
 		Price = 120,
-		IconSprite = "rbxassetid://0",
+		IconSprite = "",
 		CharacterLayerFrames = {},
 	},
 	{
@@ -117,7 +117,7 @@ local SHOP_ITEMS: { ShopItemConfig } = {
 		Title = "1",
 		Description = "1",
 		Price = 200,
-		IconSprite = "rbxassetid://0",
+		IconSprite = "",
 		CharacterLayerFrames = {},
 	},
 
@@ -129,7 +129,7 @@ local SHOP_ITEMS: { ShopItemConfig } = {
 		Title = "1",
 		Description = "1",
 		Price = 0,
-		IconSprite = "rbxassetid://0",
+		IconSprite = "",
 		CharacterLayerFrames = {},
 	},
 	{
@@ -139,7 +139,7 @@ local SHOP_ITEMS: { ShopItemConfig } = {
 		Title = "1",
 		Description = "1",
 		Price = 150,
-		IconSprite = "rbxassetid://0",
+		IconSprite = "",
 		CharacterLayerFrames = {},
 	},
 
@@ -151,7 +151,7 @@ local SHOP_ITEMS: { ShopItemConfig } = {
 		Title = "1",
 		Description = "1",
 		Price = 0,
-		IconSprite = "rbxassetid://0",
+		IconSprite = "",
 		CharacterLayerFrames = {},
 	},
 	{
@@ -161,7 +161,7 @@ local SHOP_ITEMS: { ShopItemConfig } = {
 		Title = "1",
 		Description = "1",
 		Price = 300,
-		IconSprite = "rbxassetid://0",
+		IconSprite = "",
 		CharacterLayerFrames = {},
 	},
 }

@@ -120,6 +120,18 @@
           "Shop": {
             "$path": "src/ui/client/Shop.luau",
             "$ignoreUnknownInstances": true
+          },
+          "ClientManifest": {
+            "$path": "src/core/client/ClientManifest.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "ClientRuntime": {
+            "$path": "src/core/client/ClientRuntime.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "DiagnosticsSummary": {
+            "$path": "src/diagnostics/client/DiagnosticsSummary.luau",
+            "$ignoreUnknownInstances": true
           }
         },
         "Shared": {
@@ -127,6 +139,14 @@
           "$ignoreUnknownInstances": true,
           "Config": {
             "$path": "src/shared/Config.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Bootstrap": {
+            "$path": "src/core/shared/Bootstrap.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "ModuleManager": {
+            "$path": "src/core/shared/ModuleManager.luau",
             "$ignoreUnknownInstances": true
           }
         }
