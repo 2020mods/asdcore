@@ -5,19 +5,19 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 const specifier = process.env.LUAU_WEB_MODULE;
 const { LuauState } = await import(specifier ? pathToFileURL(path.resolve(specifier)).href : 'luau-web');
-const source = fs.readFileSync('src/camera/character/HelmetCamTracker.client.luau', 'utf8');
-function block(start, end) {
-  const a = source.indexOf(start);
-  const b = source.indexOf(end, a + start.length);
-  if (a < 0 || b < 0) throw new Error(`Missing source markers: ${start}`);
-  return source.slice(a + start.length, b);
-}
-const math = block('-- HELMET_MATH_BEGIN', '-- HELMET_MATH_END');
+const source = fs.readFileSync('src/camera/client/HelmetCameraController.luau', 'utf8');
+const mathSource = fs.readFileSync('src/camera/client/HelmetCameraMath.luau', 'utf8');
+const configSource = fs.readFileSync('src/camera/client/HelmetCameraConfig.luau', 'utf8');
+const math = `local CameraMath = (function()\n${mathSource}\nend)()\nlocal stepCritical = CameraMath.stepCritical\nlocal softBob = CameraMath.softBob`;
+const config = `local HELMET_CAM_CONFIG = (function()\n${configSource}\nend)()`;
 const settings = source.slice(source.indexOf('local function readSetting('), source.indexOf('local function resetHeldKeys('));
-const config = block('-- HELMET_CONFIG_BEGIN', '-- HELMET_CONFIG_END');
 const state = await LuauState.createAsync();
 try {
   const fn = state.loadstring(`
+local Controller = (function()
+${source}
+end)()
+assert(type(Controller.Start) == 'function', 'controller must export Start without engine side effects')
 local Vector3 = {new = function(x, y, z) return {X=x, Y=y, Z=z} end}
 ${config}
 ${math}

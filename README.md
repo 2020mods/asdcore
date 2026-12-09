@@ -4,7 +4,7 @@
 
 **ASD Core is an open-source framework for Roblox experiences, focused on making cameras faster to build and easier to configure.** Its direction is a library of reusable camera templates: choose a starting point, adjust its behavior, and adapt it to your experience instead of writing every controller from scratch.
 
-The current codebase provides a helmet-style camera and supporting gameplay systems. A general-purpose template selection API is not implemented yet; the planned camera library is described below. Movement, weapons, UI, audio, and world systems are supporting components, not the project's primary focus.
+The current codebase provides a modular helmet camera runtime (bootstrap, controller, configuration and math) and supporting gameplay systems. A general-purpose template selection API is not implemented yet; the planned camera library is described below. Movement, weapons, UI, audio, and world systems are supporting components, not the project's primary focus.
 
 ## Creator
 
@@ -137,7 +137,7 @@ No place file, model bundle, external scene templates, animation source assets, 
 #### `src/camera/character/HelmetCamTracker.client.luau`
 
 - Type: LocalScript.
-- Responsibility: R6 Scriptable camera, mouse input, shoulder selection, hold-to-lean, collision sweep, body joint offsets and local visibility.
+- Responsibility: Compatibility bootstrap for the injected HelmetCameraController runtime; retains its original instance name and location.
 - Studio destination: `StarterPlayer.StarterCharacterScripts.HelmetCamTracker`.
 
 #### `src/camera/client/CameraManager.luau`
@@ -359,7 +359,7 @@ A future killcam is a separate camera owner with collision-safe travel and cance
 
 ## 6. Configuration contract for this increment
 
-All values below are in HELMET_CAM_CONFIG in HelmetCamTracker; angles are stored in radians unless stated otherwise.
+All values below are in HELMET_CAM_CONFIG in HelmetCameraConfig; angles are stored in radians unless stated otherwise.
 
 | Group | Defaults | Application |
 | --- | --- | --- |
@@ -558,7 +558,7 @@ This checkout does not contain `.rbxl/.rbxlx` files, models, animation assets, o
 
 ## Validation
 
-- Syntax compilation covers **all 32 Luau files**: all under src, including five AI placeholders and three Tool scripts.
+- Syntax compilation covers **all 35 Luau files**: all under src, including five AI placeholders and three Tool scripts.
 - `core-regression.mjs` contains eight mock-based suites: animation ownership, movement, handgun, fists, server combat/QPC, accepted-shot effects, master volume, and scene lifecycle.
 - Coverage includes delayed/stale ammunition acknowledgements, reload acknowledgement, cooldowns, empty magazines, invalid vectors, obstructed origins, Tool identity, charge timing, block cleanup, scene tokens, fail-closed text filtering, QPC range/cooldown, shell effects on misses, effect budgets, late-created sounds, and cleanup.
 - **These are not Roblox type checks or engine integration tests.** Mocks do not verify physics, replication, live network ordering, asset permissions, animation channels, audio mixing, or visual feel.
@@ -632,3 +632,69 @@ The original game was not run and video footage was not analyzed. These referenc
 Automated verification is rerun after consolidation: recursive Luau syntax compilation, eight core mock suites, extracted helmet math/settings tests, Python/JavaScript syntax, manifest/source/archive consistency, local documentation references, English-only scan and whitespace checks. Results must not be interpreted as Roblox engine testing or a security audit of every gameplay feature.
 
 Outstanding engine-only checks include real assets and UI, animation channels, character physics, camera wall overlap, camera/scene ownership, replication and network latency, TextService permissions, SoundGroup mixing and actual performance. No Studio checks have been performed in this environment. R15 and jump-action tests are intentionally excluded. Historical initial-pass notes do not override the corrected camera requirements above.
+
+## Modularization contract and first migration
+
+The design reference is [2020mods/godlike](https://github.com/2020mods/godlike): its inspected ModuleManager, camera service and project mapping demonstrate explicit dependencies and separation of configuration, controller and lifecycle. ASDC adopts those boundaries incrementally; it does not import that project's movement, jumping, game modes or Roblox hierarchy. No code from that repository was copied.
+
+### Compatibility layout
+
+Keep all existing instances shown in the current place: ReplicatedStorage.Modules, Events, Characters, NPCs, Scenes and ViewModel; the four ServerScriptService scripts; ServerStorage.Weapons; and the existing StarterCharacterScripts/StarterPlayerScripts. Source directories still do not imply Studio folders. Do not relocate or delete models, UI, Tool assets, RemoteEvents or external scenes.
+
+**Required installation for this increment:** add three ModuleScripts directly under `ReplicatedStorage.Modules.Client`, then replace the contents of the existing `StarterCharacterScripts.HelmetCamTracker`. Deploy all four changes together. The old monolithic tracker must not run alongside its replacement. No server, weapon or ViewModel instance moves are required.
+
+| Source | Kind | Studio destination |
+| --- | --- | --- |
+| `src/camera/client/HelmetCameraController.luau` | ModuleScript | `ReplicatedStorage.Modules.Client.HelmetCameraController` |
+| `src/camera/client/HelmetCameraConfig.luau` | ModuleScript | `ReplicatedStorage.Modules.Client.HelmetCameraConfig` |
+| `src/camera/client/HelmetCameraMath.luau` | ModuleScript | `ReplicatedStorage.Modules.Client.HelmetCameraMath` |
+
+### Implemented module boundaries
+
+- `HelmetCamTracker` is now only a compatibility bootstrap. It resolves dependencies at the existing Modules.Client location, passes them to the controller and disposes its handle on destruction. Its name, Enabled behavior and location remain compatible with CameraManager/SceneManager.
+- `HelmetCameraController.Start(host, config, cameraMath)` creates instance-local runtime state. Requiring the module does not look up the character, bind input, write camera state or connect events. The host remains the original LocalScript, not the ModuleScript's parent.
+- `HelmetCameraConfig` owns the existing tuning table. Treat the returned configuration as read-only; runtime changes belong in validated player attributes. No new visual tuning is introduced in this migration.
+- `HelmetCameraMath` owns the pure critical spring and harmonic functions; it does not access Roblox services. Tests run this actual module.
+- The returned handle exposes an idempotent `Destroy()` function. It removes runtime and host-lifecycle connections. Enable/disable uses runtime cleanup without discarding the host listeners needed for re-enable.
+
+### Remaining migration work
+
+This is **not complete repository-wide modularity**. GameplayController and ServerInteractionEngine still combine multiple responsibilities. Existing UI, weapon, movement, sound and world controllers retain their interfaces. Next steps require separately tested extraction of server combat/interactions/scenes/QPC, client procedural poses and UI lifecycle. Future services should declare dependencies, separate initialization from activation, and stop in reverse dependency order. A universal module graph/registry has not been installed; do not document it as available.
+
+### Acceptance for the migration
+
+Offline checks cover all 35 Luau files, the existing core suites, standalone camera math/settings, module import side-effect isolation, source-layout coverage and the distribution. Studio must still verify Enable toggling, menus, cutscenes, CurrentCamera replacement, five respawns and script destruction after the coordinated installation. The screenshots establish container names, not the contents or correctness of every model.
+
+## Runtime Output dumper (godlike-style)
+
+This replaces the rejected Command Bar JSON exporter. There is no export folder, StringValue storage, source-code extraction or .rbxmx workflow.
+
+Adapted from [godlike PlaceDump](https://github.com/2020mods/godlike/blob/main/src/shared/diagnostics/PlaceDump.luau): the same collect/emit/run API, separately protected diagnostic sections and chunked text in Output. The implementation retains the reference's environment, tree, player, camera, GUI, script inventory, attributes and recent-log sections. ASDC replaces GoldSrc/13.2-units movement diagnostics with actual R6 Humanoid/root and ASDC attributes. It does not invent an action history that ASDC does not record.
+
+| Source | Kind | Studio destination |
+| --- | --- | --- |
+| `src/diagnostics/client/PlaceDump.luau` | ModuleScript | `ReplicatedStorage.Modules.Client.PlaceDump` |
+| `src/diagnostics/player/PlaceDumpHotkey.client.luau` | LocalScript | `StarterPlayer.StarterPlayerScripts.PlaceDumpHotkey` |
+
+### Usage
+
+1. Install the two files at the destinations above, without moving existing place objects.
+2. Start a Studio Play test, reproduce the issue, focus the game viewport and press **F8**.
+3. Open Output and copy the report beginning with `[ASDC dump]`. Share the text after reviewing logs and attributes for private information.
+4. For a separate server-side view, select the server context in Studio Command Bar and execute:
+
+```lua
+require(game.ReplicatedStorage.Modules.Client.PlaceDump).run(nil, "[ASDC server dump]")
+```
+
+The automatic hotkey is Studio-only, ignores processed/TextBox input and has a three-second cooldown. The ModuleScript can be invoked manually; it does not install input handlers at require time. No report is sent over a RemoteEvent or to the internet. A client only sees replicated/streamed objects; empty server containers are not evidence that scripts/assets do not exist. Collect a server report when needed. Some client-only sections can be unavailable in a server report, and failures are explicitly printed.
+
+### API and bounds
+
+- `collect(context)` returns ordered `{title, lines}` sections. Each section has a pcall boundary.
+- `emit(sections, prefix)` prints section headers and groups of up to 130 lines, following the reference behavior. A single unusually long log/attribute line may still be truncated by Studio; this is not a strict byte-bounded export.
+- `run(context, prefix)` guards collection and emission and reports failures without throwing into a key handler.
+- Optional context fields: Character and Extra. No private movement-controller reference is required.
+- Trees stop after 500 nodes per section, recent logs after 120 entries, attribute clauses after 14 attributes. The script/attribute inventories have their own reference limits and are not a full backup. The tool reads runtime state and prints it; it does not modify gameplay instances.
+
+Offline checks cover syntax and fault-isolated collection/chunked emission. Actual F8 behavior, Output retention, restricted fields, GUI data and server/client visibility must still be checked in Studio.

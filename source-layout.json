@@ -56,6 +56,36 @@
       "placeholder": false
     },
     {
+      "source": "src/camera/client/HelmetCameraConfig.luau",
+      "destination": "ReplicatedStorage.Modules.Client.HelmetCameraConfig",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/camera/client/HelmetCameraController.luau",
+      "destination": "ReplicatedStorage.Modules.Client.HelmetCameraController",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/camera/client/HelmetCameraMath.luau",
+      "destination": "ReplicatedStorage.Modules.Client.HelmetCameraMath",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/diagnostics/client/PlaceDump.luau",
+      "destination": "ReplicatedStorage.Modules.Client.PlaceDump",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/diagnostics/player/PlaceDumpHotkey.client.luau",
+      "destination": "StarterPlayer.StarterPlayerScripts.PlaceDumpHotkey",
+      "kind": "LocalScript",
+      "placeholder": false
+    },
+    {
       "source": "src/gameplay/client/GameplayController.luau",
       "destination": "ReplicatedStorage.Modules.Client.GameplayController",
       "kind": "ModuleScript",
