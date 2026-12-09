@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ClientModules = script.Parent
+local Session = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Client"):WaitForChild("SessionDiagnostics"))
 local Config = require(ClientModules.Parent:WaitForChild("Shared"):WaitForChild("Config"))
 local CameraManager = require(ClientModules:WaitForChild("CameraManager"))
 local HUDManager = require(ClientModules:WaitForChild("HUDManager"))
@@ -517,6 +518,7 @@ local function tryInteract()
 	if target and hitPart and interactEvent then
 		local hasWeaponInRight = currentTool ~= nil and not isFistsTool(currentTool)
 		triggerHandReach(torso, hitPart, hasWeaponInRight)
+		Session.record("interaction.requested", target:GetFullName())
 		interactEvent:FireServer(target, hitPart)
 	end
 end

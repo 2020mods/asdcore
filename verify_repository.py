@@ -63,6 +63,7 @@ def main():
     run('node', 'helmet-camera-regression.mjs')
     run('node', 'dump-regression.mjs')
     run('node', 'architecture-regression.mjs')
+    run('node', 'session-regression.mjs')
     run('python3', 'check_language.py')
     run('git', 'diff', '--check')
     print('PASS: repository offline verification; Studio/type checking not performed', flush=True)

@@ -14,6 +14,7 @@ function Summary.analyze(snapshot: any): {string}
  if snapshot.phase == "Playing" then
   add(if snapshot.trackerCount == 1 and snapshot.active and snapshot.scriptable then "PASS" else "FAIL", "gameplay camera: enabled trackers=" .. tostring(snapshot.trackerCount) .. ", active=" .. tostring(snapshot.active))
  else add("INFO", "helmet may be inactive outside gameplay; camera=" .. tostring(snapshot.cameraType)) end
+ for _, line in ipairs(snapshot.sessionLines or {}) do add("INFO", line) end
  local runtime = snapshot.runtime
  if runtime then
   add(if runtime.phase == "started" and #runtime.failures == 0 then "PASS" else "WARN", "provider graph=" .. runtime.phase .. ", nodes=" .. tostring(#runtime.order) .. ", failures=" .. tostring(#runtime.failures))
@@ -57,6 +58,27 @@ function Summary.collect(context: any): any
    if object.Name == "HelmetCamTracker" and object:IsA("LocalScript") and object.Enabled then count += 1 end
   end
  end
+ local sessionLines = {}
+ local sessionModule = client and client:FindFirstChild("SessionDiagnostics")
+ if sessionModule and sessionModule:IsA("ModuleScript") then
+  local session = require(sessionModule).snapshot()
+  table.insert(sessionLines, string.format("session observations: %.0fs; retained events=%d/128", session.elapsed, #session.events))
+  for _, name in ipairs({"shots", "hits", "kills", "interactions", "shotRejects", "interactionRejects", "meleeHits", "meleeKills"}) do
+   table.insert(sessionLines, "server " .. name .. "=" .. (if player and player:GetAttribute("ASDCServerDiagnosticsReady") == true then tostring(player:GetAttribute("ASDCServer_" .. name) or 0) else "unavailable") .. " (Studio instrumented paths only)")
+  end
+  table.insert(sessionLines, "client requests: shots=" .. tostring(session.counts["weapon.shot.requested"] or 0) .. ", interactions=" .. tostring(session.counts["interaction.requested"] or 0))
+  local targets = {}
+  for path, seconds in pairs(session.dwell) do table.insert(targets, {path=path, seconds=seconds}) end
+  table.sort(targets, function(a, b) return a.seconds > b.seconds end)
+  for i=1,math.min(3, #targets) do
+   table.insert(sessionLines, string.format("aim dwell %.1fs %s", targets[i].seconds, targets[i].path))
+  end
+  local first = math.max(1, #session.events - 4)
+  for i=first,#session.events do
+   local e = session.events[i]
+   table.insert(sessionLines, string.format("+%.1f %s %s", e.time, e.kind, e.detail))
+  end
+ end
  local logs = {}
  local ok, history = pcall(function() return game:GetService("LogService"):GetLogHistory() end)
  local seen = {}
@@ -75,7 +97,7 @@ function Summary.collect(context: any): any
   jumping = if humanoid then (if humanoid.UseJumpPower then humanoid.JumpPower > 0 else humanoid.JumpHeight > 0) else nil,
   trackerCount = count, active = character and character:GetAttribute("HelmetCamActive") == true,
   scriptable = camera and camera.CameraType == Enum.CameraType.Scriptable, cameraType = tostring(camera and camera.CameraType),
-  runtime = context and context.Runtime, logs = logs}
+  runtime = context and context.Runtime, logs = logs, sessionLines = sessionLines}
 end
 function Summary.run(context: any): boolean
  local ok, snapshot = pcall(Summary.collect, context)

@@ -76,6 +76,40 @@ for (const test of tests) {
   const state = await LuauState.createAsync();
   try {
     const source = fs.readFileSync(test.file, 'utf8');
+    if (test.name === 'handgun') {
+      test.pre += `
+modules.children.Client=instance('Folder')
+local sessionToken={}; modules.children.Client.children.SessionDiagnostics=sessionToken
+local oldRequire=require
+require=function(token) if token==sessionToken then return {record=function() end} else return oldRequire(token) end end
+`;
+    }
+    if (test.name === 'server combat and QPC') {
+      test.pre += `
+modules.Shared=modules.children.Shared; storage.Modules=modules
+local journalToken={}; modules.children.Shared.children.SessionJournal=journalToken
+local Journal=(function() ${fs.readFileSync('src/diagnostics/shared/SessionJournal.luau', 'utf8')} end)()
+local oldRequire=require
+require=function(token) if token==journalToken then return Journal else return oldRequire(token) end end
+function rs:IsStudio() return true end
+`;
+      test.post = test.post.replace("return 'PASS:", `
+assert(player:GetAttribute('ASDCServer_shots')==4)
+assert(player:GetAttribute('ASDCServer_hits')==4)
+assert(player:GetAttribute('ASDCServer_shotRejects')==6)
+assert(player:GetAttribute('ASDCServer_meleeHits')==2)
+onInteract(player,nil,nil)
+assert(player:GetAttribute('ASDCServer_interactionRejects')==1)
+now+=2; th.Health=1; onMeleeAttack(player,origin,direction,0)
+assert(player:GetAttribute('ASDCServer_meleeKills')==1)
+tool:SetAttribute('WeaponId',nil)
+weaponStates[tool].Ammo=1; weaponStates[tool].LastShot=now-1
+th.Health=1; onShoot(player,origin,direction,10,tool)
+assert(player:GetAttribute('ASDCServer_kills')==1)
+assert(sessionJournals[player].snapshot().counts['weapon.shot.rejected']==6)
+return 'PASS:`);
+
+    }
     const wrapped = test.wrap ? `local module = (function()\n${source}\nend)()\n` : source;
     const result = await state.loadstring(`${test.pre}\n${wrapped}\n${test.post}`, test.name, true)();
     console.log(test.name, result);
