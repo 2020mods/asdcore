@@ -1,5 +1,5 @@
 {
-  "description": "Source organization only; Studio hierarchy is intentionally unchanged. Not a Rojo project.",
+  "description": "Source inventory and Studio destinations; default.project.json maps deployable scripts to these destinations.",
   "scripts": [
     {
       "source": "src/ai/behaviors/ALLY_COMMS.server.luau",
