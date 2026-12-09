@@ -41,7 +41,7 @@ def validate_layout():
 def main():
     entries = validate_layout()
     files = [entry['source'] for entry in entries if not entry['placeholder']]
-    files += ['README.md', 'helmet-camera-regression.mjs', 'core-regression.mjs', 'check_language.py', 'build_distribution.py', 'verify_repository.py', 'source-layout.json']
+    files += ['dump-regression.mjs', 'README.md', 'helmet-camera-regression.mjs', 'core-regression.mjs', 'check_language.py', 'build_distribution.py', 'verify_repository.py', 'source-layout.json']
     output = ROOT / 'core-gameplay-update.zip'
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
         for filename in sorted(files):
