@@ -57,12 +57,14 @@ local player = {Character=nil, CharacterAdded={Connect=function(_, callback)
  onCharacter = callback
  return {Disconnect=function() connected=false end}
 end}}
+player.GetAttributeChangedSignal=function() return {Connect=function() return {Disconnect=function() end} end} end
 local script = {Destroying={Once=function(_, callback) onDestroy=callback end}}
 local module = {IsA=function() return true end}
 local container = {WaitForChild=function() return module end}
 local storage = {WaitForChild=function() return container end}
 container.WaitForChild=function() return container end
 container.IsA=function() return true end
+container.FindFirstChild=function() return nil end
 local game = {GetService=function(_, name)
  if name=='RunService' then return {IsStudio=function() return true end} end
  if name=='Players' then return {LocalPlayer=player} end

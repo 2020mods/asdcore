@@ -558,7 +558,7 @@ This checkout does not contain `.rbxl/.rbxlx` files, models, animation assets, .
 
 ## Validation
 
-- Syntax compilation covers **all 35 Luau files**: all under src, including five AI placeholders and three Tool scripts.
+- Syntax compilation covers **all 42 Luau files**: all under src, including five AI placeholders and three Tool scripts.
 - `core-regression.mjs` contains eight mock-based suites: animation ownership, movement, handgun, fists, server combat/QPC, accepted-shot effects, master volume, and scene lifecycle.
 - Coverage includes delayed/stale ammunition acknowledgements, reload acknowledgement, cooldowns, empty magazines, invalid vectors, obstructed origins, Tool identity, charge timing, block cleanup, scene tokens, fail-closed text filtering, QPC range/cooldown, shell effects on misses, effect budgets, late-created sounds, and cleanup.
 - **These are not Roblox type checks or engine integration tests.** Mocks do not verify physics, replication, live network ordering, asset permissions, animation channels, audio mixing, or visual feel.
@@ -635,13 +635,13 @@ Outstanding engine-only checks include real assets and UI, animation channels, c
 
 ## Modularization contract and first migration
 
-The design reference is [2020mods/godlike](https://github.com/2020mods/godlike): its inspected ModuleManager, camera service and project mapping demonstrate explicit dependencies and separation of configuration, controller and lifecycle. ASDC adopts those boundaries incrementally; it does not import that project's movement, jumping, game modes or Roblox hierarchy. No code from that repository was copied.
+The design reference is [2020mods/godlike](https://github.com/2020mods/godlike): its inspected ModuleManager, camera service and project mapping demonstrate explicit dependencies and separation of configuration, controller and lifecycle. ASDC adopts those boundaries incrementally; it does not import that project's movement, jumping, game modes or Roblox hierarchy. That camera migration used the reference architecture; the separate PlaceDump module is explicitly adapted from the reference implementation.
 
 ### Compatibility layout
 
 Keep all existing instances shown in the current place: ReplicatedStorage.Modules, Events, Characters, NPCs, Scenes and ViewModel; the four ServerScriptService scripts; ServerStorage.Weapons; and the existing StarterCharacterScripts/StarterPlayerScripts. Source directories still do not imply Studio folders. Do not relocate or delete models, UI, Tool assets, RemoteEvents or external scenes.
 
-**Required installation for this increment:** add three ModuleScripts directly under `ReplicatedStorage.Modules.Client`, then replace the contents of the existing `StarterCharacterScripts.HelmetCamTracker`. Deploy all four changes together. The old monolithic tracker must not run alongside its replacement. No server, weapon or ViewModel instance moves are required.
+**Required installation for this increment:** add three ModuleScripts directly under `ReplicatedStorage.Modules.Client`, then replace the contents of the existing `StarterCharacterScripts.HelmetCamTracker`. Deploy all four changes together. The old monolithic tracker must not run alongside its replacement. No server, weapon or ViewModel instance moves are required. The later provider-graph migration additionally requires Shared.Bootstrap and Shared.ModuleManager plus the new client modules; sync the current full Rojo mapping together.
 
 | Source | Kind | Studio destination |
 | --- | --- | --- |
@@ -659,53 +659,33 @@ Keep all existing instances shown in the current place: ReplicatedStorage.Module
 
 ### Remaining migration work
 
-This is **not complete repository-wide modularity**. GameplayController and ServerInteractionEngine still combine multiple responsibilities. Existing UI, weapon, movement, sound and world controllers retain their interfaces. Next steps require separately tested extraction of server combat/interactions/scenes/QPC, client procedural poses and UI lifecycle. Future services should declare dependencies, separate initialization from activation, and stop in reverse dependency order. A universal module graph/registry has not been installed; do not document it as available.
+This is **not complete repository-wide modularity**. GameplayController and ServerInteractionEngine still combine multiple responsibilities. Existing UI, weapon, movement, sound and world controllers retain their interfaces. Next steps require separately tested extraction of server combat/interactions/scenes/QPC, client procedural poses and UI lifecycle. Future services should declare dependencies, separate initialization from activation, and stop in reverse dependency order. A checked provider graph is now used by ClientGameplayManager (see the migration section below); legacy subsystem internals are not yet all lifecycle services.
 
 ### Acceptance for the migration
 
-Offline checks cover all 35 Luau files, the existing core suites, standalone camera math/settings, module import side-effect isolation, source-layout coverage and the distribution. Studio must still verify Enable toggling, menus, cutscenes, CurrentCamera replacement, five respawns and script destruction after the coordinated installation. The screenshots establish container names, not the contents or correctness of every model.
+Offline checks cover all 42 Luau files, the existing core suites, standalone camera math/settings, module import side-effect isolation, source-layout coverage and the distribution. Studio must still verify Enable toggling, menus, cutscenes, CurrentCamera replacement, five respawns and script destruction after the coordinated installation. The screenshots establish container names, not the contents or correctness of every model.
 
-## Automatic runtime diagnostics (godlike-style)
+## Automatic diagnostics: concise summary, manual full dump
 
-The dumper follows [godlike PlaceDump](https://github.com/2020mods/godlike/blob/main/src/shared/diagnostics/PlaceDump.luau): fault-isolated diagnostic sections, a collect/emit/run API and readable Output reports. ASDC-specific state replaces GoldSrc assumptions. It does not save JSON folders, export script Source or send reports over the network.
+Deployment remains `src/diagnostics/client/PlaceDump.luau` to ReplicatedStorage.Modules.Client.PlaceDump and `src/diagnostics/player/PlaceDumpHotkey.client.luau` to StarterPlayer.StarterPlayerScripts.PlaceDumpHotkey.
 
-| Source | Kind | Studio destination |
-| --- | --- | --- |
-| `src/diagnostics/client/PlaceDump.luau` | ModuleScript | `ReplicatedStorage.Modules.Client.PlaceDump` |
-| `src/diagnostics/player/PlaceDumpHotkey.client.luau` | LocalScript | `StarterPlayer.StarterPlayerScripts.PlaceDumpHotkey` |
+The Studio-only automatic launcher now requires **DiagnosticsSummary**, not PlaceDump. It runs after startup, character changes and ASDCPhase changes, with the existing delay/cooldown/four-attempt budget. Unchanged summaries are suppressed. The historical PlaceDumpHotkey instance name is retained; no key is bound. No automatic workspace/asset tree traversal occurs.
 
-The old PlaceDumpHotkey filename/instance is retained to avoid creating a duplicate Rojo launcher; **there is no longer an F8 binding**. In Studio it schedules a report 10 seconds after startup or CharacterAdded, with a minimum 30 seconds between reports and a maximum of four per launcher lifetime. New character schedules invalidate stale pending ones. In-progress reports finish cooperatively; destroying the launcher cancels pending work but does not interrupt an already-running module report. No error-log subscription is installed, so dumping cannot recursively trigger itself through its own warnings. Published clients do not auto-dump.
+The summary prints one compact message: phase, required client ModuleScript checks, R6, active jump strength, expected camera state, provider-graph failures and up to three deduplicated recent warnings/errors. Log messages are clipped to 180 characters. In Menu/Setup/Scene an inactive helmet is informational; in Playing it is an error. Phase is published by ClientGameplayManager as ASDCPhase (Menu, Setup, Loading, Playing); scene/death observations override it for diagnostics only. This does not replace existing input or server authorization attributes. A missing phase remains Unknown rather than being guessed as gameplay.
 
-### Collection and self-checks
+The auto-launcher makes at most four collection attempts, so a long session can exhaust automatic reporting before a later issue. Changed-phase triggers are debounced with character triggers, not an unlimited periodic loop. Published clients do not auto-print. No LogService subscription is installed; reports cannot recursively schedule themselves through Output. Private metadata/logs must still be reviewed before sharing.
 
-Reports contain header/context, self-checks, asset references, environment, Workspace/ReplicatedStorage/StarterPlayer/server-container/GUI/Tool trees, players, camera, screen UI, R6 movement, input, script inventory, attributes, recent logs and a final summary. Client reports only see replicated/streamed objects; they are not a server backup. ASDC does not record action history, so the ACTIONS section says so explicitly rather than inventing events.
-
-Read-only self-checks verify the core camera/gameplay ModuleScript paths, Config, InteractEvent and ViewModel classes, R6 rig, active jump strength, helmet camera ownership and duplicate enabled HelmetCamTracker instances. Each check reports PASS, FAIL, PENDING, INFO or UNAVAILABLE. A PASS is a structural observation, not a guarantee of visual behavior, network correctness or asset permission. The summary separately counts failed collection sections; inspect self-check lines independently.
-
-The asset section lists non-empty AnimationId, SoundId, Image, TextureID and MeshId fields and flags `rbxassetid://0`. Other references are marked UNCHECKED: the dumper does not download assets or determine ownership, availability or requested asset-type compatibility. For Output errors such as missing IDs or mismatched asset types, correlate the reported instance/property paths and replace the actual bad reference; do not guess substitute IDs. Empty/default properties are not treated as broken assets.
-
-CoreScripts timeouts (Rodux, Captures, SettingsHub, TopBar) are recorded in logs when available but do not prove ASDC caused the stall. If the client cannot initialize at all, the automatic launcher cannot produce a reliable report; compare against a clean Studio session and isolate plugins/project scripts separately.
-
-### Performance, completeness and privacy
-
-Collection yields between sections and every 100 tree/asset nodes. Individual tree-node failures are preserved without discarding the rest of the tree. Limits are deliberate: 2,000 nodes per tree, 10,000 nodes/500 fields/depth 40 for asset inspection, 120 log entries and 14 attributes per tree clause. Script and attribute indexes retain their own limits. Tree sorting/GetDescendants and engine property calls can still be costly on extreme places; this is not a guaranteed execution-time budget or an exhaustive dump.
-
-Emission yields between sections/chunks, prints at most four lines per data chunk, and truncates individual data lines after 2,000 bytes with an explicit marker. This reduces Output pressure, but Studio's total history retention is outside the tool's control. Check truncation notices and section failures before relying on coverage.
-
-Review private attributes, player information, asset IDs and log messages before sharing Output. No gameplay properties are repaired or modified. No Source access, RemoteEvent, DataStore access, arbitrary asset load or export instances are used.
-
-### Manual server comparison
-
-Automatic collection is client-side. For a separate server view, use the server context of Studio Command Bar:
+`PlaceDump` remains the explicit **full report** API with its existing fault-isolated sections, cooperative yielding and documented limits. It is not called by automatic summaries. For targeted investigation in Studio Command Bar:
 
 ```lua
-require(game.ReplicatedStorage.Modules.Client.PlaceDump).run(nil, "[ASDC server dump]")
+require(game.ReplicatedStorage.Modules.Client.PlaceDump).run(nil, "[ASDC manual dump]")
 ```
 
-Client-only sections may be unavailable there. Offline tests cover fault isolation, final summary, cooperative yielding and bounded emission. Actual Studio timing, startup failures, permissions and complete runtime behavior remain unverified.
+Select server context for server-only containers or client context for live camera/UI. Neither view is a complete place backup. Full reports remain bounded (2,000 nodes/tree; asset scan 10,000 nodes/500 fields/depth 40; script/attribute index limits; 120 recent log entries; four output lines/chunk with individual 2,000-byte line caps). Read truncation/failure messages. Self-check PASS only proves an observed invariant; asset availability, type permission and visual correctness are not certified. Raw CoreScript timeout logs do not establish an ASDC root cause.
+
 ## Rojo connection
 
-`default.project.json` maps all 32 deployable scripts to the existing Studio hierarchy, not to subsystem folders. Five AI placeholders are excluded. `aftman.toml` pins Rojo 7.7.1; use a compatible Rojo Studio plugin. No runtime package dependency is added.
+`default.project.json` maps all 37 deployable scripts to the existing Studio hierarchy, not to subsystem folders. Five AI placeholders are excluded. `aftman.toml` pins Rojo 7.7.1; use a compatible Rojo Studio plugin. No runtime package dependency is added.
 
 ### Setup and sync
 
@@ -720,3 +700,66 @@ All mapped nodes use `$ignoreUnknownInstances: true` to preserve children not re
 The project is for syncing source into the existing place, not reproducing a complete game. `rojo build default.project.json -o /tmp/asdc-source-only.rbxlx` can create a source-only verification place but cannot recreate missing models, assets or scene templates. Never overwrite the real place with that incomplete build. Install the ZIP as a complete tree if using the distribution: its Rojo project uses relative source paths.
 
 Offline verification compares every Rojo path against source-layout.json and checks preservation flags. The native Rojo binary could not be downloaded in this environment, so actual Rojo build/serve and Studio synchronization remain unverified. The Studio connection must be completed locally; no active Studio connection is claimed.
+
+## godlike architecture study and compatibility migration
+
+Reference revision: `2020mods/godlike@afedc53426938ec613b5e7ef1902275879629f8c`. The repository tree and every source file were inventoried for imports, exports and responsibility. Bootstrap, Initializer, ModuleManager, client/server entry points, camera service, GameMode and Diagnostics were inspected in depth. This is an architecture study, not a claim that all reference gameplay algorithms were independently verified or reproduced.
+
+### Reference structure and transfer decisions
+
+| Reference area | Design observed | ASDC treatment |
+| --- | --- | --- |
+| client/server init | Explicit manifests and initializer | Client uses a checked provider manifest; existing entry-point instances stay put |
+| core Bootstrap/ModuleManager/Initializer | Named dependencies, load/API checks, Init/Start and graph diagnostics | Adapted as Bootstrap, ModuleManager and ClientRuntime; failed dependencies block consumers; Stop is reverse order |
+| client services | Services resolve dependencies through manager; factories create UI/controllers | Provider adapters prevent legacy Init(player) APIs from being called as Init(self, manager) |
+| GameMode | Reactive explicit phase attribute | ASDCPhase is published for diagnostics; existing gameplay permissions remain unchanged |
+| Diagnostics/PlaceDump/ActionLog | Wiring self-checks, detailed report, bounded history | Compact automatic summary + manual full report; no fabricated action log or movement telemetry |
+| camera/movement adapters | Separate camera, body, collider and collision adapter; injectable math | Existing helmet split retained; no GoldSrc replacement or jumping imported |
+| config/data/settings | Separate definitions, validation and conversions | Existing ASDC Config and camera config preserved; no foreign balance/data tables imported |
+| UI/UiRegistry | Factory vs service ownership; GUI auditing | Existing UI preserved; full UI lifecycle migration remains pending |
+| maps/services | Map loading, physics configuration, timers, records and settings authority | Not transplanted: those are different gameplay features, not prerequisites for ASDC modularity |
+| tests/Rojo/style | Offline pure-core tests and explicit deployment | New graph/loader/summary tests, existing Rojo paths preserved |
+
+The reference itself still contains some direct requires in controllers/widgets; copying every lookup literally would import its hierarchy assumptions. ASDC instead keeps its current ReplicatedStorage.Modules.Client/Shared locations and moves orchestration dependencies into a manifest. No existing Tool, model, RemoteEvent, UI or server Script is relocated.
+
+### New files and contracts
+
+| Source | Studio destination | Responsibility |
+| --- | --- | --- |
+| `src/core/shared/ModuleManager.luau` | `ReplicatedStorage.Modules.Shared.ModuleManager` | Pure named dependency graph, two-phase lifecycle, blocked dependents, reverse cleanup, snapshot |
+| `src/core/shared/Bootstrap.luau` | `ReplicatedStorage.Modules.Shared.Bootstrap` | Bounded child lookup, ModuleScript/table/API checks and graph-backed provider loading |
+| `src/core/client/ClientManifest.luau` | `ReplicatedStorage.Modules.Client.ClientManifest` | Explicit legacy factory APIs and known intra-client dependencies |
+| `src/core/client/ClientRuntime.luau` | `ReplicatedStorage.Modules.Client.ClientRuntime` | Per-VM provider cache and graph diagnostics; require alone does not boot |
+| `src/diagnostics/client/DiagnosticsSummary.luau` | `ReplicatedStorage.Modules.Client.DiagnosticsSummary` | Cheap collection, pure phase-aware analysis and unchanged-summary suppression |
+
+Deploy these modules and the updated ClientGameplayManager/PlaceDumpHotkey together via Rojo. Bootstrap requires Config's existing Shared container but does not move Config. Missing/incorrect API errors name the provider and suggest checking implementation AND synchronization; they do not falsely assert every failure is a Rojo problem.
+
+Managed service callbacks use `Init(self, manager)`, `Start(self, manager)` and `Stop(self, manager)`. Legacy tables remain provider Values; their Init/Destroy are still called by the existing session controller with the original arguments. The manager topologically orders providers, rejects missing/cyclic/duplicate declarations, records hook failures, blocks dependents, leaves independent nodes inspectable and exposes an ordered failure snapshot. It does not stop external scripts or enforce declared access inside legacy module internals. Snapshot is diagnostic data, not a security boundary.
+
+`ClientRuntime.resolve` reuses successfully resolved providers, rejects simultaneous reentry and retains failed graph diagnostics. It does not claim to own all character, GUI, server or weapon lifecycles. ServerInteractionEngine and procedural GameplayController remain combined implementations; splitting them safely is further work. No automatic loading of every folder child, arbitrary ModuleScript or untrusted asset is introduced.
+
+`architecture-regression.mjs` tests real manager order/idempotence/reverse cleanup, failed dependency blocking, cycle/missing/duplicate errors, checked API loading, frozen provider tables and phase-aware summary classification. Static export checks compare all manifest Required entries to actual legacy functions. These checks do not replace Studio transitions, camera ordering, permissions, networking or a Roblox type checker.
+
+### Migration acceptance and outstanding work
+
+Current verification covers 42 Luau sources (37 deployable and five AI import stubs), 11 API-checked client providers, the existing eight gameplay suites, camera math/settings/import tests, manual dumper fault isolation, automatic scheduler limits and the new graph/summary tests. `verify_repository.py` runs the complete offline sequence and rebuilds the distribution.
+
+Before syncing: save a backup and review the Rojo plugin diff. Keep Modules.Client and Modules.Shared flat at their current paths; add the five new ModuleScripts listed above. Sync the changed ClientGameplayManager, HelmetCamTracker and diagnostic launcher together with their dependencies. Do not sync only the entry points. Existing names and container locations remain unchanged.
+
+Studio acceptance remains outstanding: startup to Menu, Setup to Playing, return to Menu, scene ownership, death/respawn, module-missing error clarity, provider load failure summaries, unchanged-summary suppression and actual Output cost. The old report's 9.746-second full collection is not a performance measurement of the new summary; the latter must be measured in Studio. No whole-project modularity or frame-time guarantee is claimed.
+
+## Latest offline audit and corrections
+
+The repository verification sequence was rerun against the current working tree, including every Luau source, all mock suites, the actual client provider manifest/API declarations, Python/JavaScript syntax, Rojo/source inventory correspondence, English-only documentation, archive payload equality and whitespace validation.
+
+Additional failure-path review found and corrected:
+
+1. Dependency resolution errors (cycles/missing modules) could escape before the graph recorded them. They now produce a failed graph snapshot with a Resolve error, while still raising to stop an invalid startup.
+2. A manager-construction error could leave ClientRuntime's loading flag permanently set. Construction and resolution now share the protected boundary; failed boot diagnostics survive, and a deliberate retry is possible. Successful providers are still cached.
+3. Failure snapshots exposed references to internal error records. Records are now copied so diagnostic consumers cannot rewrite the manager's error messages.
+4. Service registration now rejects invalid dependency entries and non-function lifecycle hooks before startup.
+5. Shop icon placeholders used asset ID zero. Empty icon strings now represent missing artwork instead of issuing requests for asset zero. Existing sound helpers already ignore their optional zero-ID placeholders; no replacement artwork is guessed.
+
+Regression cases cover graph-error reporting, snapshot isolation, failed-constructor retry, cached runtime resolution, invalid declarations and the existing loader/lifecycle/summary scenarios. The eight gameplay suites, camera tests and diagnostic scheduler tests also remain part of verification. The Shop correction is syntax/static-checked, not a Studio UI acceptance test.
+
+Open limitations after review: legacy direct requires and unbounded WaitForChild calls remain in older subsystems, live camera/scene and respawn ordering need Studio tests, character/model/animation assets are external, server authorization and adversarial networking are not exhaustively audited, and strict Roblox type analysis is not available. The reported asset 203785492 is not referenced literally by repository scripts; its owner/type cannot be corrected from this checkout alone. The source-only Rojo project cannot certify the external place contents. Offline PASS does not mean every feature has been functionally exercised in Roblox.
