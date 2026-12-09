@@ -10,6 +10,21 @@ local HttpService = game:GetService("HttpService")
 local TextService = game:GetService("TextService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Shared"):WaitForChild("Config"))
+-- Diagnostics are gated before allocation and never trust client-provided counters.
+local SessionJournal = require(ReplicatedStorage.Modules.Shared:WaitForChild("SessionJournal"))
+local sessionJournals: {[Player]: any} = {}
+local function diagnostic(player: Player, kind: string, detail: string?, counter: string?)
+ if not RunService:IsStudio() then return end
+ local journal = sessionJournals[player]
+ if not journal then journal = SessionJournal.new(128); sessionJournals[player] = journal end
+ player:SetAttribute("ASDCServerDiagnosticsReady", true)
+ journal.record(kind, detail)
+ if counter then
+  local key = "ASDCServer_" .. counter
+  player:SetAttribute(key, (player:GetAttribute(key) or 0) + 1)
+ end
+end
+
 local eventsFolder = ReplicatedStorage:WaitForChild("Events")
 local interactEvent = eventsFolder:WaitForChild("InteractEvent") :: RemoteEvent
 
@@ -411,10 +426,11 @@ handlers.DebugState = function(player, subject)
 	end
 end
 local function onInteract(player: Player, target: any, hitPart: any)
-	if not aliveAndUnlocked(player) then return end
-	if not isA(target, "PVInstance") or not target:IsDescendantOf(Workspace) then return end
+ local function reject(reason: string) diagnostic(player, "interaction.rejected", reason, "interactionRejects") end
+	if not aliveAndUnlocked(player) then reject("NotAliveOrLocked"); return end
+	if not isA(target, "PVInstance") or not target:IsDescendantOf(Workspace) then reject("InvalidTarget"); return end
 	local now = os.clock()
-	if now - (lastInteract[player] or 0) < INTERACT_COOLDOWN then return end
+	if now - (lastInteract[player] or 0) < INTERACT_COOLDOWN then reject("Cooldown"); return end
 	local subject: Instance = target
 	if target:IsA("BasePart") then
 		local owner = findInteractableModel(target)
@@ -423,18 +439,19 @@ local function onInteract(player: Player, target: any, hitPart: any)
 			subject = owner
 		end
 	end
-	if subject:GetAttribute("Interactable") ~= true then return end
+	if subject:GetAttribute("Interactable") ~= true then reject("NotInteractable"); return end
 	if not (isA(hitPart, "BasePart") and (hitPart == subject or hitPart:IsDescendantOf(subject))) then
 		hitPart = nil
 	end
 	local root = getRoot(player)
-	if not root then return end
+	if not root then reject("MissingRoot"); return end
 	local position = if hitPart then (hitPart :: BasePart).Position else (subject :: PVInstance):GetPivot().Position
-	if not withinRange(root, position, MAX_DIST_SQ) then return end
+	if not withinRange(root, position, MAX_DIST_SQ) then reject("OutOfRange"); return end
 	local character = player.Character :: Model
 	local sight = Workspace:Raycast(root.Position, position - root.Position, combatParams(character))
-	if sight and sight.Instance ~= subject and not sight.Instance:IsDescendantOf(subject) then return end
+	if sight and sight.Instance ~= subject and not sight.Instance:IsDescendantOf(subject) then reject("Occluded"); return end
 	lastInteract[player] = now
+ diagnostic(player, "interaction.validated", subject:GetFullName(), "interactions")
 	local objectType = subject:GetAttribute("ObjectType")
 	local handler = typeof(objectType) == "string" and handlers[objectType]
 	if handler then
@@ -475,25 +492,30 @@ local function getWeaponState(player: Player, tool: Tool, stats: Config.WeaponSt
 end
 
 local function onShoot(player: Player, origin: any, direction: any, sequence: any, expectedTool: any)
+ diagnostic(player, "weapon.request.received", nil, nil)
+ local function reject(reason: string) diagnostic(player, "weapon.shot.rejected", reason, "shotRejects") end
 	local tool, stats = getEquippedWeapon(player)
-	if not tool or not stats then return end
-	if expectedTool ~= tool then return end
+	if not tool or not stats then reject("NoWeapon"); return end
+	if expectedTool ~= tool then reject("ToolMismatch"); return end
 	local state = getWeaponState(player, tool, stats)
 	if typeof(sequence) ~= "number" or sequence ~= sequence or sequence % 1 ~= 0
-		or sequence <= state.LastSequence or sequence > 2147483647 then return end
+		or sequence <= state.LastSequence or sequence > 2147483647 then reject("InvalidSequence"); return end
 	state.LastSequence = sequence
 	if not aliveAndUnlocked(player) or not (isFiniteVector(origin) and isFiniteVector(direction))
 		or direction.Magnitude < 0.001 or not validCombatOrigin(player, origin) then
+		reject("InvalidStateOrOrigin")
 		sendWeaponState(player, tool, state)
 		return
 	end
 	local now = os.clock()
 	if state.ReloadDoneAt or state.Ammo <= 0 or now - state.LastShot < stats.FireCooldown * 0.95 then
+  reject(if state.ReloadDoneAt then "Reloading" elseif state.Ammo <= 0 then "Empty" else "Cooldown")
 		sendWeaponState(player, tool, state)
 		return
 	end
 	state.LastShot = now
 	state.Ammo -= 1
+ diagnostic(player, "weapon.shot.accepted", tool.Name, "shots")
 	local character = player.Character :: Model
 	local result = Workspace:Raycast(origin, direction.Unit * stats.Range, combatParams(character))
 	local damaged = false
@@ -504,6 +526,8 @@ local function onShoot(player: Player, origin: any, direction: any, sequence: an
 			local healthBefore = humanoid.Health
 			humanoid:TakeDamage(stats.Damage)
 			damaged = humanoid.Health < healthBefore
+   if damaged then diagnostic(player, "combat.bullet.damage", tostring(healthBefore-humanoid.Health), "hits") end
+   if damaged and humanoid.Health <= 0 then diagnostic(player, "combat.bullet.kill", humanoid.Parent and humanoid.Parent.Name, "kills") end
 		end
 	end
 	sendWeaponState(player, tool, state)
@@ -579,7 +603,10 @@ local function onMeleeAttack(player: Player, origin: any, direction: any, rawCha
 	local target = humanoid.Parent
 	local blocking = target and target:GetAttribute("IsBlocking") == true
 	local baseDamage = MELEE_STATS.LightDamage + (MELEE_STATS.HeavyDamage - MELEE_STATS.LightDamage) * charge
+ local healthBefore = humanoid.Health
 	humanoid:TakeDamage(if blocking then baseDamage * MELEE_STATS.BlockDamageMultiplier else baseDamage)
+ if humanoid.Health < healthBefore then diagnostic(player, "combat.melee.damage", tostring(healthBefore-humanoid.Health), "meleeHits") end
+ if healthBefore > 0 and humanoid.Health <= 0 then diagnostic(player, "combat.melee.kill", humanoid.Parent and humanoid.Parent.Name, "meleeKills") end
 	local targetRoot = target and target:FindFirstChild("HumanoidRootPart")
 	if targetRoot and targetRoot:IsA("BasePart") and not targetRoot.Anchored then
 		local push = MELEE_STATS.LightKnockback + (MELEE_STATS.HeavyKnockback - MELEE_STATS.LightKnockback) * charge
@@ -723,12 +750,16 @@ local boundPlayers: { [Player]: boolean } = {}
 local function onPlayerAdded(player: Player)
 	if boundPlayers[player] then return end
 	boundPlayers[player] = true
+ if RunService:IsStudio() then player:SetAttribute("ASDCServerDiagnosticsReady", true) end
 	player.CharacterAdded:Connect(bindCharacterWeapons)
 	if player.Character then bindCharacterWeapons(player.Character) end
 end
 Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in ipairs(Players:GetPlayers()) do onPlayerAdded(player) end
 Players.PlayerRemoving:Connect(function(player: Player)
+ local journal = sessionJournals[player]
+ if journal then print("[ASDC session SERVER " .. player.Name .. "]\n" .. journal.report(16)) end
+ sessionJournals[player] = nil
 	boundPlayers[player] = nil
 	remoteBudgets[player] = nil
 	meleeCharges[player] = nil

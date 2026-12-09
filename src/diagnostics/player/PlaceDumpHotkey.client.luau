@@ -11,16 +11,15 @@ local reports = 0
 local lastReport = -math.huge
 local generation = 0
 local connections: {RBXScriptConnection} = {}
-local MAX_REPORTS = 4
 local function schedule(character: Model?)
  generation += 1
  local token = generation
  task.delay(10, function()
-  if stopped or token ~= generation or busy or reports >= MAX_REPORTS then return end
+  if stopped or token ~= generation or busy then return end
   -- Delay a respawn report rather than recursively reacting to Output messages.
   local remaining = 30 - (os.clock() - lastReport)
   if remaining > 0 then task.wait(remaining) end
-  if stopped or token ~= generation or busy or reports >= MAX_REPORTS then return end
+  if stopped or token ~= generation or busy then return end
   if character and player.Character ~= character then return end
   busy = true
   reports += 1
@@ -42,7 +41,7 @@ local function schedule(character: Model?)
     if loaded and type(runtime.snapshot) == "function" then runtimeReport = runtime.snapshot() end
    end
    dump.run({ Runtime = runtimeReport, Character = character or player.Character, Extra = {
-    trigger = "automatic startup/character", report = reports, maxReports = MAX_REPORTS,
+    trigger = "automatic startup/character", report = reports,
    } })
   end)
   busy = false

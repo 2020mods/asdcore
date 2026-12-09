@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 local Workspace = game:GetService("Workspace")
 
+local Session = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Client"):WaitForChild("SessionDiagnostics"))
 local Config = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Shared"):WaitForChild("Config"))
 local interactEvent = ReplicatedStorage:WaitForChild("Events"):WaitForChild("InteractEvent") :: RemoteEvent
 local player = Players.LocalPlayer
@@ -516,6 +517,7 @@ local function fireOne(now: number)
 	AmmoInClip -= 1
 	nextSequence += 1
 	pendingShots[nextSequence] = true
+	Session.record("weapon.shot.requested", Tool.Name)
 	interactEvent:FireServer("WeaponShoot", origin, direction, nextSequence, Tool)
 	local _, endPos = RayCast(origin, direction, Range)
 	spawnTracer(origin, endPos)

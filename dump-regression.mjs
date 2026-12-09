@@ -86,11 +86,11 @@ for i=1,6 do
  player.Character={}; onCharacter(player.Character)
  pending[#pending]()
 end
-assert(calls==4, 'automatic output must be bounded to four reports')
+assert(calls==7, 'long sessions must keep reporting with cooldown')
 player.Character={}; onCharacter(player.Character)
 onDestroy(); pending[#pending]()
-assert(calls==4 and not connected, 'destroy must cancel pending work and disconnect lifecycle')
-return 'PASS: automatic startup/respawn, stale cancellation, four-report budget, destruction cleanup'
+assert(calls==7 and not connected, 'destroy must cancel pending work and disconnect lifecycle')
+return 'PASS: automatic startup/respawn, stale cancellation, lifetime reporting, destruction cleanup'
  `, 'automatic-dump-regression', true);
  console.log(await auto());
 

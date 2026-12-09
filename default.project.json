@@ -21,6 +21,10 @@
         "ClientGameplayManager": {
           "$path": "src/gameplay/player/ClientGameplayManager.client.luau",
           "$ignoreUnknownInstances": true
+        },
+        "SessionObserver": {
+          "$ignoreUnknownInstances": true,
+          "$path": "src/diagnostics/player/SessionObserver.client.luau"
         }
       },
       "StarterCharacterScripts": {
@@ -132,6 +136,10 @@
           "DiagnosticsSummary": {
             "$path": "src/diagnostics/client/DiagnosticsSummary.luau",
             "$ignoreUnknownInstances": true
+          },
+          "SessionDiagnostics": {
+            "$ignoreUnknownInstances": true,
+            "$path": "src/diagnostics/client/SessionDiagnostics.luau"
           }
         },
         "Shared": {
@@ -148,6 +156,10 @@
           "ModuleManager": {
             "$path": "src/core/shared/ModuleManager.luau",
             "$ignoreUnknownInstances": true
+          },
+          "SessionJournal": {
+            "$ignoreUnknownInstances": true,
+            "$path": "src/diagnostics/shared/SessionJournal.luau"
           }
         }
       }
