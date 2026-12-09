@@ -1,5 +1,5 @@
 // Mock-based regression tests. This is NOT a Roblox Studio integration/type test.
-// Set LUAU_WEB_MODULE to an installed luau-web/src/index.js; see CORE_REVIEW.md.
+// Set LUAU_WEB_MODULE to an installed luau-web/src/index.js; see README.md.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
