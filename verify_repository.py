@@ -33,6 +33,23 @@ def main():
     for entry in entries:
         if f"`{entry['source']}`" not in readme:
             raise ValueError(f'Undocumented script: {entry["source"]}')
+    project = json.loads((ROOT / 'default.project.json').read_text())
+    mapped = {}
+    def visit(node, destination):
+        if node.get('$ignoreUnknownInstances') is not True:
+            raise ValueError(f'Unmanaged Studio children could be deleted: {destination}')
+        if '$path' in node:
+            mapped[destination] = node['$path']
+        for name, child in node.items():
+            if not name.startswith('$'):
+                if not isinstance(child, dict):
+                    raise ValueError(f'Invalid Rojo node: {name}')
+                visit(child, f'{destination}.{name}' if destination else name)
+    visit(project['tree'], '')
+    expected = {entry['destination']: entry['source'] for entry in entries if not entry['placeholder']}
+    if mapped != expected:
+        raise ValueError('Rojo mapping differs from source-layout.json')
+    print('PASS: Rojo mapping matches manifest and preserves unmanaged children', flush=True)
     print('PASS: single Markdown specification, local links and source coverage', flush=True)
     run('python3', 'build_distribution.py')
     with zipfile.ZipFile(ROOT / 'core-gameplay-update.zip') as archive:

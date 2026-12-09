@@ -88,7 +88,7 @@ Falling from ledges or moving geometry can still occur without jumping. Ground-c
 
 Sources are grouped by subsystem, not by Roblox service. `source-layout.json` is the authoritative file-to-instance inventory; the deployment map below is its human-readable companion. ModuleScripts from different source folders still share ReplicatedStorage.Modules.Client in Studio. Shared Config stays under ReplicatedStorage.Modules.Shared. Never mirror src folders into Studio without updating all consumers together.
 
-No place file, model bundle, external scene templates, animation source assets, or configured Rojo project is included. Existing Tools, R6 rig, Events, UI/model dependencies and animation permissions require Studio inspection. Replace existing Tool controllers instead of installing duplicates. Restart Play after changing templates. Do not deploy AI stubs.
+No place file, model bundle, external scene templates, animation source assets, is included. Existing Tools, R6 rig, Events, UI/model dependencies and animation permissions require Studio inspection. Replace existing Tool controllers instead of installing duplicates. Restart Play after changing templates. Do not deploy AI stubs.
 
 ### Script inventory
 
@@ -437,7 +437,7 @@ src/
 
 For an existing place, no Roblox object moves are required: replace script contents at the same destinations as before. Remove obsolete duplicate scripts if importing again. Restart Play after replacing Tool templates. Tool assets, models, animations, RemoteEvents, and external scene templates must already exist in the place; they are not supplied by a source-folder reorganization.
 
-`source-layout.json` is the machine-readable inventory of source files, script kinds, destinations, and placeholder status. It is documentation/build metadata, **not a Rojo project file**. No automatic Studio importer or Rojo mapping is provided.
+`source-layout.json` is the machine-readable inventory of source files, script kinds, destinations, and placeholder status. It is documentation/build metadata, **not a Rojo project file**. The checked-in `default.project.json` explicitly maps each deployable source to its existing Studio destination.
 
 ## Deployment map
 
@@ -495,7 +495,7 @@ ShootServer creates a `ServerShotAccepted` **BindableEvent inside the Tool**. Th
 
 Five AI placeholder scripts are excluded from the distribution archive. **Do not overwrite actual Studio AI implementations with placeholders.**
 
-This checkout does not contain `.rbxl/.rbxlx` files, models, animation assets, or `default.project.json`. It is a source bundle, not a verified complete Roblox place or configured Rojo project. Tool scripts under `src/weapons/pistol/` and `src/weapons/fists/` must not be installed in StarterPlayerScripts.
+This checkout does not contain `.rbxl/.rbxlx` files, models, animation assets, . It is a source bundle, not a verified complete Roblox place; Rojo mapping is provided separately. Tool scripts under `src/weapons/pistol/` and `src/weapons/fists/` must not be installed in StarterPlayerScripts.
 
 ## Implemented changes
 
@@ -698,3 +698,21 @@ The automatic hotkey is Studio-only, ignores processed/TextBox input and has a t
 - Trees stop after 500 nodes per section, recent logs after 120 entries, attribute clauses after 14 attributes. The script/attribute inventories have their own reference limits and are not a full backup. The tool reads runtime state and prints it; it does not modify gameplay instances.
 
 Offline checks cover syntax and fault-isolated collection/chunked emission. Actual F8 behavior, Output retention, restricted fields, GUI data and server/client visibility must still be checked in Studio.
+
+## Rojo connection
+
+`default.project.json` maps all 32 deployable scripts to the existing Studio hierarchy, not to subsystem folders. Five AI placeholders are excluded. `aftman.toml` pins Rojo 7.7.1; use a compatible Rojo Studio plugin. No runtime package dependency is added.
+
+### Setup and sync
+
+1. Back up the existing place with Save to File. Install Aftman and the Rojo Studio plugin from their official distributions.
+2. From the repository root, run `aftman install`, then `rojo serve default.project.json` (port 34872).
+3. Open the existing place in Studio, stop Play, and connect the Rojo plugin to `localhost:34872` on the machine running Rojo. This is a local Studio workflow, not an Arena browser preview.
+4. **Review the proposed changes before accepting.** Existing Modules.Client/Shared and script containers remain at their current paths. The named PistolA1 and Fists Tools must already contain their real assets. If your existing weapon controller has a different name, reconcile it before syncing: Rojo could otherwise add the mapped script alongside the old one.
+5. Accept only the expected script changes, disconnect/reconnect if necessary, and restart Play. Verify R6/no jumping, camera/scene transitions, weapons, UI, audio and F8 diagnostics.
+
+All mapped nodes use `$ignoreUnknownInstances: true` to preserve children not represented by this project: models, remotes, animations, UI, Tool parts, and existing unrelated scripts. This does **not** protect mapped script Source from replacement or fix conflicting instance classes/names. Inspect the plugin diff; do not blindly accept changes in a production place. Do not run duplicate old/new controllers.
+
+The project is for syncing source into the existing place, not reproducing a complete game. `rojo build default.project.json -o /tmp/asdc-source-only.rbxlx` can create a source-only verification place but cannot recreate missing models, assets or scene templates. Never overwrite the real place with that incomplete build. Install the ZIP as a complete tree if using the distribution: its Rojo project uses relative source paths.
+
+Offline verification compares every Rojo path against source-layout.json and checks preservation flags. The native Rojo binary could not be downloaded in this environment, so actual Rojo build/serve and Studio synchronization remain unverified. The Studio connection must be completed locally; no active Studio connection is claimed.

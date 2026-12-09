@@ -1,0 +1,188 @@
+{
+  "name": "ASDC",
+  "servePort": 34872,
+  "tree": {
+    "$className": "DataModel",
+    "$ignoreUnknownInstances": true,
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$ignoreUnknownInstances": true,
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "$ignoreUnknownInstances": true,
+        "MasterVolumeController": {
+          "$path": "src/audio/player/MasterVolumeController.client.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "PlaceDumpHotkey": {
+          "$path": "src/diagnostics/player/PlaceDumpHotkey.client.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "ClientGameplayManager": {
+          "$path": "src/gameplay/player/ClientGameplayManager.client.luau",
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "StarterCharacterScripts": {
+        "$className": "StarterCharacterScripts",
+        "$ignoreUnknownInstances": true,
+        "CinematicCameraEffects": {
+          "$path": "src/camera/character/CinematicCameraEffects.client.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "HelmetCamTracker": {
+          "$path": "src/camera/character/HelmetCamTracker.client.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "LocalAnimationOverrider": {
+          "$path": "src/physics/character/LocalAnimationOverrider.client.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "MouseUnlockController": {
+          "$path": "src/ui/character/MouseUnlockController.client.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "ViewModelController": {
+          "$path": "src/weapons/character/ViewModelController.client.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "FlashlightHelmet": {
+          "$path": "src/world/character/FlashlightHelmet.client.luau",
+          "$ignoreUnknownInstances": true
+        }
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "$ignoreUnknownInstances": true,
+      "Modules": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Client": {
+          "$className": "Folder",
+          "$ignoreUnknownInstances": true,
+          "CameraManager": {
+            "$path": "src/camera/client/CameraManager.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "HelmetCameraConfig": {
+            "$path": "src/camera/client/HelmetCameraConfig.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "HelmetCameraController": {
+            "$path": "src/camera/client/HelmetCameraController.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "HelmetCameraMath": {
+            "$path": "src/camera/client/HelmetCameraMath.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "PlaceDump": {
+            "$path": "src/diagnostics/client/PlaceDump.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "GameplayController": {
+            "$path": "src/gameplay/client/GameplayController.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "GestureComms": {
+            "$path": "src/gameplay/client/GestureComms.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "SceneManager": {
+            "$path": "src/gameplay/client/SceneManager.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "MovementSystem": {
+            "$path": "src/physics/client/MovementSystem.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "ActionNotifier": {
+            "$path": "src/ui/client/ActionNotifier.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "HUDManager": {
+            "$path": "src/ui/client/HUDManager.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "InventoryManager": {
+            "$path": "src/ui/client/InventoryManager.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "MainMenu": {
+            "$path": "src/ui/client/MainMenu.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Setup": {
+            "$path": "src/ui/client/Setup.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Shop": {
+            "$path": "src/ui/client/Shop.luau",
+            "$ignoreUnknownInstances": true
+          }
+        },
+        "Shared": {
+          "$className": "Folder",
+          "$ignoreUnknownInstances": true,
+          "Config": {
+            "$path": "src/shared/Config.luau",
+            "$ignoreUnknownInstances": true
+          }
+        }
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$ignoreUnknownInstances": true,
+      "CharacterSwitcher": {
+        "$path": "src/gameplay/server/CharacterSwitcher.server.luau",
+        "$ignoreUnknownInstances": true
+      },
+      "ServerInteractionEngine": {
+        "$path": "src/gameplay/server/ServerInteractionEngine.server.luau",
+        "$ignoreUnknownInstances": true
+      },
+      "TestObjectivesHandler": {
+        "$path": "src/gameplay/server/TestObjectivesHandler.server.luau",
+        "$ignoreUnknownInstances": true
+      },
+      "environment": {
+        "$path": "src/world/server/environment.server.luau",
+        "$ignoreUnknownInstances": true
+      }
+    },
+    "StarterPack": {
+      "$className": "StarterPack",
+      "$ignoreUnknownInstances": true,
+      "Fists": {
+        "$className": "Tool",
+        "$ignoreUnknownInstances": true,
+        "FistsClient": {
+          "$path": "src/weapons/fists/FistsClient.client.luau",
+          "$ignoreUnknownInstances": true
+        }
+      }
+    },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "$ignoreUnknownInstances": true,
+      "Weapons": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "PistolA1": {
+          "$className": "Tool",
+          "$ignoreUnknownInstances": true,
+          "HandgunScript": {
+            "$path": "src/weapons/pistol/HandgunScript.client.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "ShootServer": {
+            "$path": "src/weapons/pistol/ShootServer.server.luau",
+            "$ignoreUnknownInstances": true
+          }
+        }
+      }
+    }
+  }
+}
